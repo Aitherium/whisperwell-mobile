@@ -4,8 +4,10 @@
 // This should match the value in ios/Podfile.
 IPHONEOS_DEPLOYMENT_TARGET=15.0
 
-DEVELOPMENT_TEAM=66KHCWMEYB
+// Rebranded for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter.
+// Set OccupySaaS's Apple Developer Team ID in Xcode or CI (APPLE_DEVELOPMENT_TEAM secret).
+DEVELOPMENT_TEAM=
 
 // This should match the `iosAppGroupIdentifier` variable in
 // lib/model/store.dart.
-ZULIP_APP_GROUP_IDENTIFIER=group.com.zulip.app
+ZULIP_APP_GROUP_IDENTIFIER=group.com.occupysaas.whisperwell

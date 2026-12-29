@@ -1,4 +1,8 @@
+// Modified for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter:
+// added guarded self-hosted push options and bouncer public key hooks.
+
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart' as connectivity_plus;
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart' as connectivity_plus_platform;
@@ -16,6 +20,7 @@ import 'package:sodium/sodium.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 import 'package:wakelock_plus/wakelock_plus.dart' as wakelock_plus;
 
+import '../firebase_options.dart';
 import '../host/android_intents.dart' as android_intents_pigeon;
 import '../host/android_notifications.dart';
 import '../host/ios_notifications.g.dart';
@@ -220,6 +225,14 @@ abstract class ZulipBinding {
   ///
   /// This wraps [SodiumInit.init].
   FutureOr<Sodium> sodiumInit();
+
+  /// Returns the [firebase_core.FirebaseOptions] for [platform], or null when
+  /// OccupySaaS self-hosted FCM/APNs credentials are not configured for this build.
+  firebase_core.FirebaseOptions? firebaseOptionsForPlatform(TargetPlatform platform);
+
+  /// The 32-byte Curve25519 public key for the configured self-hosted push
+  /// notification bouncer, or null when no bouncer is configured.
+  Uint8List? get pushBouncerPublicKey;
 
   /// Initialize Firebase, to use for notifications.
   ///
@@ -616,6 +629,39 @@ class LiveZulipBinding extends ZulipBinding {
 
   @override
   FutureOr<Sodium> sodiumInit() => SodiumInit.init();
+
+  @override
+  firebase_core.FirebaseOptions? firebaseOptionsForPlatform(TargetPlatform platform) {
+    return switch (platform) {
+      TargetPlatform.android => kFirebaseOptionsAndroid,
+      TargetPlatform.iOS => kFirebaseOptionsIos,
+      _ => null,
+    };
+  }
+
+  static const _bouncerPublicKeyBase64 =
+    String.fromEnvironment('WHISPERWELL_BOUNCER_PUBLIC_KEY');
+
+  static final Uint8List? _parsedBouncerPublicKey = _decodeBouncerPublicKey();
+
+  static Uint8List? _decodeBouncerPublicKey() {
+    if (_bouncerPublicKeyBase64.isEmpty) return null;
+    try {
+      final decoded = base64Decode(_bouncerPublicKeyBase64);
+      if (decoded.length != 32) {
+        assert(debugLog(
+          'Ignoring WHISPERWELL_BOUNCER_PUBLIC_KEY: expected 32 bytes, got ${decoded.length}'));
+        return null;
+      }
+      return decoded;
+    } on FormatException catch (e) {
+      assert(debugLog('Ignoring invalid WHISPERWELL_BOUNCER_PUBLIC_KEY: $e'));
+      return null;
+    }
+  }
+
+  @override
+  Uint8List? get pushBouncerPublicKey => _parsedBouncerPublicKey;
 
   @override
   Future<void> firebaseInitializeApp({

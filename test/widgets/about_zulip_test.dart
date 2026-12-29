@@ -48,7 +48,7 @@ void main() {
     await tester.tap(find.text('Release notes'));
     await tester.pump(); // onPressed runs in a post-frame callback
     check(testBinding.takeLaunchUrlCalls()).single.equals((
-      url: Uri.parse('https://github.com/zulip/zulip-flutter/releases/tag/v30.0.273'),
+      url: Uri.parse('https://github.com/occupysaas/whisperwell-mobile/releases/tag/v30.0.273'),
       mode: .inAppBrowserView,
     ));
   });

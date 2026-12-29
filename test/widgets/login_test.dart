@@ -64,6 +64,7 @@ void main() {
     expectErrorFromText('',                  ServerUrlValidationError.empty);
     expectErrorFromText(' ',                 ServerUrlValidationError.empty);
     expectErrorFromText('zulip://foo',       ServerUrlValidationError.unsupportedSchemeZulip);
+    expectErrorFromText('whisperwell://foo', ServerUrlValidationError.unsupportedSchemeZulip);
     expectErrorFromText('ftp://foo',         ServerUrlValidationError.unsupportedSchemeOther);
     expectErrorFromText('!@#*asd;l4fkj',     ServerUrlValidationError.invalidUrl);
     expectErrorFromText('email@example.com', ServerUrlValidationError.noUseEmail);
@@ -185,6 +186,16 @@ void main() {
       check(testBinding.takeLaunchUrlCalls()).deepEquals([(
         url: Uri.parse('https://zulip.com/help/logging-in#find-the-zulip-log-in-url'),
         mode: UrlLaunchMode.inAppBrowserView)]);
+    });
+
+    testWidgets('Use openaw.org button fills default server URL', (tester) async {
+      await prepare(tester);
+
+      await tester.tap(find.text('Use openaw.org'));
+      await tester.pump();
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      check(field.controller!.text).equals(AddAccountPage.defaultServerUrl);
     });
 
     // TODO other errors
@@ -480,6 +491,38 @@ void main() {
         check(pushedRoutes).single.isA<MaterialAccountWidgetRoute>()
           ..accountId.equals(account.id)
           ..page.isA<HomePage>();
+
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('accepts whisperwell://login redirect scheme', (tester) async {
+        final serverSettings = eg.serverSettings(
+          externalAuthenticationMethods: [googleAuthMethod]);
+        prepareBoringImageHttpClient();
+        await prepare(tester, serverSettings);
+        takeStartingRoutes();
+
+        const otp = '186f6d085a5621ebaf1ccfc05033e8acba57dae03f061705ac1e58c402c30a31';
+        LoginPage.debugOtpOverride = otp;
+        await tester.tap(find.textContaining('Google'));
+        testBinding.takeLaunchUrlCalls();
+
+        final encoded = debugEncodeApiKey(eg.selfAccount.apiKey, otp);
+        final url = Uri(scheme: 'whisperwell', host: 'login', queryParameters: {
+          'otp_encrypted_api_key': encoded,
+          'email': eg.selfAccount.email,
+          'user_id': eg.selfAccount.userId.toString(),
+          'realm': eg.selfAccount.realmUrl.toString(),
+        });
+
+        final ByteData message = const JSONMethodCodec().encodeMethodCall(
+          MethodCall('pushRouteInformation', {'location': url.toString()}));
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'flutter/navigation', message, null);
+
+        check(testBinding.takeCloseInAppWebViewCallCount()).equals(1);
+        final account = testBinding.globalStore.accounts.single;
+        checkMatchesAccount(account, eg.selfAccount);
 
         debugNetworkImageHttpClientProvider = null;
       });

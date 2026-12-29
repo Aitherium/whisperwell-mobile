@@ -366,13 +366,60 @@ class TestZulipBinding extends ZulipBinding {
   @override
   Future<sodium.Sodium> sodiumInit() async => FakeSodium();
 
+  static const _defaultTestFirebaseOptions = FirebaseOptions(
+    appId: '1:000000000000:android:whisperwelltest',
+    messagingSenderId: '000000000000',
+    projectId: 'whisperwell-test',
+    apiKey: 'whisperwell-test-api-key',
+  );
+
+  static final _defaultTestBouncerPublicKey =
+    Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+
   void _resetFirebase() {
     _firebaseInitialized = false;
     _firebaseMessaging = null;
+    _hasFirebaseOptionsOverride = false;
+    _firebaseOptionsOverride = null;
+    _hasPushBouncerPublicKeyOverride = false;
+    _pushBouncerPublicKeyOverride = null;
   }
 
   bool _firebaseInitialized = false;
   FakeFirebaseMessaging? _firebaseMessaging;
+  bool _hasFirebaseOptionsOverride = false;
+  FirebaseOptions? _firebaseOptionsOverride;
+  bool _hasPushBouncerPublicKeyOverride = false;
+  Uint8List? _pushBouncerPublicKeyOverride;
+
+  /// Override the [FirebaseOptions] returned by [firebaseOptionsForPlatform]
+  /// (including setting to null to simulate an unconfigured push build).
+  set firebaseOptionsOverride(FirebaseOptions? value) {
+    _hasFirebaseOptionsOverride = true;
+    _firebaseOptionsOverride = value;
+  }
+
+  /// Override [pushBouncerPublicKey] (including setting to null to simulate
+  /// an unconfigured push bouncer build).
+  set pushBouncerPublicKeyOverride(Uint8List? value) {
+    _hasPushBouncerPublicKeyOverride = true;
+    _pushBouncerPublicKeyOverride = value;
+  }
+
+  @override
+  FirebaseOptions? firebaseOptionsForPlatform(TargetPlatform platform) {
+    if (_hasFirebaseOptionsOverride) return _firebaseOptionsOverride;
+    return switch (platform) {
+      TargetPlatform.android || TargetPlatform.iOS => _defaultTestFirebaseOptions,
+      _ => null,
+    };
+  }
+
+  @override
+  Uint8List? get pushBouncerPublicKey {
+    if (_hasPushBouncerPublicKeyOverride) return _pushBouncerPublicKeyOverride;
+    return _defaultTestBouncerPublicKey;
+  }
 
   @override
   Future<void> firebaseInitializeApp({required FirebaseOptions options}) async {

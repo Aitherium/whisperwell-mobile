@@ -1,0 +1,50 @@
+Whisperwell Mobile & Desktop
+Copyright 2026 OccupySaaS and contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+================================================================================
+UPSTREAM ATTRIBUTION
+================================================================================
+
+Whisperwell Mobile & Desktop is a derivative work based on Zulip Flutter:
+
+  Project:          Zulip Flutter (zulip/zulip-flutter)
+  Upstream URL:     https://github.com/zulip/zulip-flutter
+  Copyright:        Copyright Kandra Labs, Inc., and contributors
+  License:          Apache License, Version 2.0
+  Upstream Commit:  e822dcfcf15d6ec4b1cc5aa53a0e42aa439cd31f (2026-12-07)
+
+In accordance with Section 4 of the Apache License, Version 2.0:
+  - The upstream Apache-2.0 LICENSE file is preserved verbatim.
+  - Modified files carry notices describing Whisperwell rebranding, OAuth/deep-link
+    routing, onboarding, and push-notification configuration changes.
+  - All upstream copyright, patent, trademark, and attribution notices in source
+    code and bundled third-party assets have been retained.
+
+================================================================================
+TRADEMARK NOTICE (APACHE-2.0 SECTION 6)
+================================================================================
+
+"Zulip" is a registered trademark of Kandra Labs, Inc. Whisperwell is an
+independent derivative client maintained by OccupySaaS and is not affiliated
+with, endorsed by, or sponsored by Kandra Labs, Inc.
+
+Kandra Labs' hosted mobile push notification bouncer service
+(`push.zulipchat.com`), Firebase project identifiers, Apple Developer Team ID,
+and application store bundle identifiers (`com.zulipmobile`, `org.zulip.Zulip`)
+have been removed from this distribution.
+
+================================================================================
+BUNDLED THIRD-PARTY ASSETS
+================================================================================
+
+This distribution retains the following third-party assets and their original
+license files under `assets/` (also surfaced in the in-app Open-Source Licenses
+screen via `lib/licenses.dart`):
+
+  - KaTeX               (assets/KaTeX/LICENSE)
+  - Noto Color Emoji    (assets/Noto_Color_Emoji/LICENSE)
+  - Pygments            (assets/Pygments/LICENSE.txt, assets/Pygments/AUTHORS.txt)
+  - Source Code Pro     (assets/Source_Code_Pro/LICENSE.md)
+  - Source Sans 3       (assets/Source_Sans_3/LICENSE.md)

@@ -4,7 +4,7 @@
 #   https://github.com/flutter/flutter/blob/main/packages/flutter_tools/templates/app/pubspec.yaml.tmpl
 
 name: zulip
-description: A Zulip client for Android and iOS
+description: Whisperwell — cross-platform team messaging client (Android, iOS, Linux, macOS) compatible with openaw.org Workspaces and Zulip servers (derived from zulip/zulip-flutter, Apache-2.0)
 publish_to: 'none'
 
 # Keep the last two numbers equal; see docs/release.md.
@@ -248,8 +248,8 @@ flutter:
     # If adding a font, remember to account for its license in lib/licenses.dart.
 
 patrol:
-  app_name: Zulip
+  app_name: Whisperwell
   android:
-    package_name: com.zulipmobile
+    package_name: com.occupysaas.whisperwell
   ios:
-    bundle_id: org.zulip.Zulip
+    bundle_id: com.occupysaas.whisperwell

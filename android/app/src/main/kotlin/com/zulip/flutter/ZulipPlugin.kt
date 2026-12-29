@@ -55,7 +55,8 @@ private class AndroidNotificationHost(val context: Context)
     // The directory we store our notification sounds into,
     // expressed as a relative path suitable for:
     //   https://developer.android.com/reference/kotlin/android/provider/MediaStore.MediaColumns#RELATIVE_PATH:kotlin.String
-    val notificationSoundsDirectoryPath = "${Environment.DIRECTORY_NOTIFICATIONS}/Zulip/"
+    // Rebranded for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter.
+    val notificationSoundsDirectoryPath = "${Environment.DIRECTORY_NOTIFICATIONS}/Whisperwell/"
 
     class ResolverFailedException(msg: String) : RuntimeException(msg)
 

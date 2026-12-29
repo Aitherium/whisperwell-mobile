@@ -4,8 +4,9 @@
        https://developer.android.com/build/manage-manifests#inspect_the_merged_manifest_and_find_conflicts -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Rebranded for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter. -->
     <application
-        android:label="Zulip"
+        android:label="Whisperwell"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
@@ -38,7 +39,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="zulip" android:host="login" />
+                <data android:scheme="whisperwell" android:host="login" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

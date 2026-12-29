@@ -121,7 +121,7 @@ void main() {
         final sodium = await testBinding.sodiumInit();
         final decrypted = sodium.crypto.box.sealOpen(
           cipherText: base64Decode(encrypted),
-          publicKey: PushDeviceManager.bouncerPublicKey,
+          publicKey: PushDeviceManager.bouncerPublicKey!,
           secretKey: sodium.secureCopy(Uint8List(0)));
         return jsonUtf8Decoder.convert(decrypted);
       }
@@ -156,7 +156,7 @@ void main() {
           check(request).bodyFields
             ..['token_kind'].equals(tokenKind)
             ..['token_id'].equals(tokenId)
-            ..['bouncer_public_key'].equals(base64Encode(PushDeviceManager.bouncerPublicKey));
+            ..['bouncer_public_key'].equals(base64Encode(PushDeviceManager.bouncerPublicKey!));
           final encrypted = request.bodyFields['encrypted_push_registration']!;
           check(await decodeAsBouncer(encrypted))
             .isA<Map<String, Object?>>().deepEquals({
@@ -307,6 +307,15 @@ void main() {
         connection.prepare(json: {});
         async.flushMicrotasks();
         await checkLastRequest(key: key, token: otherToken);
+      }));
+
+      testAndroidIos('skips bouncer token registration when bouncerPublicKey is unconfigured', () => awaitFakeAsync((async) async {
+        await prepareToken(someToken);
+        testBinding.pushBouncerPublicKeyOverride = null;
+        final pushKey = mkKey();
+        await prepareStore(pushKeys: [pushKey],
+          device: mkClientDevice(key: pushKey));
+        await checkRegister(async, key: null, token: null);
       }));
     });
 

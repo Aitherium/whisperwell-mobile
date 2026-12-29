@@ -28,5 +28,15 @@ void main() {
       check(testBinding.firebaseMessaging.takeRequestPermissionCalls())
         .length.equals(1);
     }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
+    testWidgets('skips firebase init when push options are unconfigured', (tester) async {
+      addTearDown(testBinding.reset);
+      addTearDown(NotificationService.debugReset);
+      NotificationService.debugBackgroundIsolateIsLive = false;
+      testBinding.firebaseOptionsOverride = null;
+
+      await NotificationService.instance.start();
+      check(NotificationService.instance.token.value).isNull();
+    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
   });
 }

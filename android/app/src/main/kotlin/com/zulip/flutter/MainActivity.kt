@@ -49,7 +49,7 @@ class MainActivity : FlutterActivity() {
         }
 
         // Let Flutter handle other intents, in particular the web-auth intents
-        // have ACTION_VIEW, scheme "zulip", and authority "login".
+        // have ACTION_VIEW, scheme "whisperwell" (or "zulip"), and authority "login".
         return false
       }
 

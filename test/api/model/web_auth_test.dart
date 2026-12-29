@@ -23,6 +23,17 @@ void main() {
       check(payload.decodeApiKey(otp)).equals(eg.selfAccount.apiKey);
     });
 
+    test('accepts whisperwell:// scheme', () {
+      final whisperwellUrl = wellFormed.replace(scheme: 'whisperwell');
+      final payload = WebAuthPayload.parse(whisperwellUrl);
+      check(payload)
+        ..otpEncryptedApiKey.equals(encryptedApiKey)
+        ..email.equals('self@example')
+        ..userId.equals(1)
+        ..realm.equals(Uri.parse('https://chat.example/'));
+      check(payload.decodeApiKey(otp)).equals(eg.selfAccount.apiKey);
+    });
+
     test('parse fails when an expected field is missing', () {
       final queryParams = {...wellFormed.queryParameters}..remove('email');
       final input = wellFormed.replace(queryParameters: queryParams);

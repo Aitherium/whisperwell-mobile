@@ -1,3 +1,6 @@
+// Modified for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter:
+// removed Kandra Labs' hardcoded push bouncer key; guarded via ZulipBinding.
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -220,7 +223,10 @@ class PushDeviceManager extends PerAccountStoreBase {
     }
 
     RegisterPushDeviceToken? tokenArgs;
-    if (fromServer == null
+    final bouncerKey = bouncerPublicKey;
+    if (bouncerKey == null) {
+      assert(debugLog('registerPushDevice: skipped E2EE bouncer token registration (WHISPERWELL_BOUNCER_PUBLIC_KEY not configured)'));
+    } else if (fromServer == null
         || fromServer.pushRegistrationErrorCode != null
         || (fromServer.pendingPushTokenId ?? fromServer.pushTokenId)
            != tokenId
@@ -247,12 +253,12 @@ class PushDeviceManager extends PerAccountStoreBase {
         token: token,
         timestamp: timestamp);
       final encryptedPushRegistration = await _encryptToBouncer(
-        bouncerPublicKey, jsonEncode(pushRegistration));
+        bouncerKey, jsonEncode(pushRegistration));
 
       tokenArgs = RegisterPushDeviceToken(
         tokenKind: tokenKind,
         tokenId: tokenId,
-        bouncerPublicKey: base64Encode(bouncerPublicKey),
+        bouncerPublicKey: base64Encode(bouncerKey),
         encryptedPushRegistration: base64Encode(encryptedPushRegistration),
       );
     }
@@ -278,8 +284,12 @@ class PushDeviceManager extends PerAccountStoreBase {
   ///   https://firebase.google.com/docs/cloud-messaging/manage-tokens#ensuring-registration-token-freshness
   static const _tokenRepeatInterval = Duration(days: 30);
 
+  /// Curve25519 public key for OccupySaaS's self-hosted push notification
+  /// bouncer (configured via `--dart-define=WHISPERWELL_BOUNCER_PUBLIC_KEY`),
+  /// or null when no self-hosted bouncer is configured.
   @visibleForTesting
-  static final bouncerPublicKey = base64Decode('mm4F/3WLqECY637NulC5j/ZeHkmpwmtlfIxwt8MfREM='); // generated 2026-02-24
+  static Uint8List? get bouncerPublicKey =>
+    ZulipBinding.instance.pushBouncerPublicKey;
 
   static Future<Uint8List> _encryptToBouncer(Uint8List publicKey, String plaintext) async {
     final sodium = await ZulipBinding.instance.sodiumInit();

@@ -1,3 +1,6 @@
+// Modified for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter:
+// accept whisperwell:// deep-link login callbacks and brand app title.
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -224,7 +227,7 @@ class _ZulipAppState extends State<ZulipApp> with WidgetsBindingObserver {
   @override
   Future<bool> didPushRouteInformation(routeInformation) async {
     switch (routeInformation.uri) {
-      case Uri(scheme: 'zulip', host: 'login') && var url:
+      case Uri(scheme: 'whisperwell' || 'zulip', host: 'login') && var url:
         await LoginPage.handleWebAuthUrl(url);
         return true;
     }
@@ -237,7 +240,7 @@ class _ZulipAppState extends State<ZulipApp> with WidgetsBindingObserver {
       child: Builder(builder: (context) {
         return MaterialApp(
           onGenerateTitle: (BuildContext context) {
-            return ZulipLocalizations.of(context).zulipAppTitle;
+            return 'Whisperwell';
           },
           localizationsDelegates: ZulipLocalizations.localizationsDelegates,
           supportedLocales: ZulipLocalizations.supportedLocales,

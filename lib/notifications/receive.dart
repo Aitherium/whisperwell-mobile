@@ -1,3 +1,6 @@
+// Modified for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter:
+// guard Firebase initialization when self-hosted FCM/APNs config is unset.
+
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -8,7 +11,6 @@ import 'package:flutter/foundation.dart';
 import '../api/core.dart';
 import '../api/notifications.dart';
 import '../api/route/notifications.dart';
-import '../firebase_options.dart';
 import '../log.dart';
 import '../model/binding.dart';
 import '../model/push_key.dart';
@@ -68,8 +70,14 @@ class NotificationService {
 
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
+        final androidFirebaseOptions =
+          ZulipBinding.instance.firebaseOptionsForPlatform(TargetPlatform.android);
+        if (androidFirebaseOptions == null) {
+          assert(debugLog('Push notifications disabled on Android: WHISPERWELL_FCM_* not configured.'));
+          return;
+        }
         await ZulipBinding.instance.firebaseInitializeApp(
-          options: kFirebaseOptionsAndroid);
+          options: androidFirebaseOptions);
 
         await AndroidNotificationDisplayManager.init();
         ZulipBinding.instance.firebaseMessagingOnMessage
@@ -95,8 +103,14 @@ class NotificationService {
         await _getFcmToken();
 
       case TargetPlatform.iOS: // TODO(#324): defer requesting notif permission
+        final iosFirebaseOptions =
+          ZulipBinding.instance.firebaseOptionsForPlatform(TargetPlatform.iOS);
+        if (iosFirebaseOptions == null) {
+          assert(debugLog('Push notifications disabled on iOS: WHISPERWELL_FCM_* not configured.'));
+          return;
+        }
         await ZulipBinding.instance.firebaseInitializeApp(
-          options: kFirebaseOptionsIos);
+          options: iosFirebaseOptions);
 
         if (!await _requestPermission()) {
           // TODO(#324): request only "provisional" permission at this stage:

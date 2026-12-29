@@ -20,10 +20,11 @@ import 'presentation.dart';
 AndroidNotificationHostApi get _androidHost => ZulipBinding.instance.androidNotificationHost;
 
 enum AndroidNotificationSound {
+  // Rebranded for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter.
   // TODO(i18n): translate these file display names
-  chime2(resourceName: 'chime2', fileDisplayName: 'Zulip - Low Chime.m4a'),
-  chime3(resourceName: 'chime3', fileDisplayName: 'Zulip - Chime.m4a'),
-  chime4(resourceName: 'chime4', fileDisplayName: 'Zulip - High Chime.m4a');
+  chime2(resourceName: 'chime2', fileDisplayName: 'Whisperwell - Low Chime.m4a'),
+  chime3(resourceName: 'chime3', fileDisplayName: 'Whisperwell - Chime.m4a'),
+  chime4(resourceName: 'chime4', fileDisplayName: 'Whisperwell - High Chime.m4a');
   // Any new entry here must appear in `keep.xml` too, see #528.
 
   const AndroidNotificationSound({
@@ -60,7 +61,7 @@ class AndroidNotificationChannelManager {
   /// For example, for a resource `@raw/chime3`, where `raw` would be the
   /// resource type and `chime3` would be the resource name it generates the
   /// following URL:
-  ///   `android.resource://com.zulipmobile/raw/chime3`
+  ///   `android.resource://com.occupysaas.whisperwell/raw/chime3`
   ///
   /// Based on: https://stackoverflow.com/a/38340580
   static Future<String> _resourceUrlFromName({

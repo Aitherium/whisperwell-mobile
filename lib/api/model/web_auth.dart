@@ -1,10 +1,13 @@
+// Modified for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter:
+// accept both whisperwell:// and zulip:// web-auth redirect URLs.
+
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
 import 'package:meta/meta.dart';
 
-/// The authentication information contained in the zulip:// redirect URL.
+/// The authentication information contained in the whisperwell:// or zulip:// redirect URL.
 class WebAuthPayload {
   final Uri realm;
   final String email;
@@ -21,7 +24,7 @@ class WebAuthPayload {
   factory WebAuthPayload.parse(Uri url) {
     if (
       url case Uri(
-        scheme: 'zulip',
+        scheme: 'whisperwell' || 'zulip',
         host: 'login',
         queryParameters: {
           'realm': String realmStr,

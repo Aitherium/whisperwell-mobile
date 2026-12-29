@@ -1,0 +1,256 @@
+name: Whisperwell CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      build_desktop:
+        description: 'Also build Linux and macOS desktop bundles'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  analyze-and-test:
+    name: Flutter Analyze & Test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Clone Flutter SDK
+        run: tools/ci/clone-flutter-sdk
+
+      - name: Install Dart/Flutter dependencies
+        run: flutter pub get
+
+      - name: Static analysis (flutter analyze)
+        run: flutter analyze
+
+      - name: Run unit & widget tests (flutter test)
+        run: flutter test
+
+  android-build:
+    name: Android APK & App Bundle (.aab)
+    needs: analyze-and-test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: temurin
+
+      - name: Clone Flutter SDK
+        run: tools/ci/clone-flutter-sdk
+
+      - name: Install Dart/Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Android debug APK
+        run: flutter build apk --debug
+
+      - name: Configure Android release signing (when secrets are present)
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/whisperwell-release.keystore
+            cat <<EOF > android/release-keystore.properties
+          storeFile=whisperwell-release.keystore
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing configured."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No Android release keystore secrets found; building debug-signed release artifacts for CI verification."
+          fi
+
+      - name: Build Android release APK & AAB
+        env:
+          WHISPERWELL_FCM_PROJECT_ID: ${{ vars.WHISPERWELL_FCM_PROJECT_ID || '' }}
+          WHISPERWELL_FCM_MESSAGING_SENDER_ID: ${{ vars.WHISPERWELL_FCM_MESSAGING_SENDER_ID || '' }}
+          WHISPERWELL_FCM_API_KEY: ${{ secrets.WHISPERWELL_FCM_API_KEY || '' }}
+          WHISPERWELL_FCM_ANDROID_APP_ID: ${{ vars.WHISPERWELL_FCM_ANDROID_APP_ID || '' }}
+          WHISPERWELL_BOUNCER_PUBLIC_KEY: ${{ vars.WHISPERWELL_BOUNCER_PUBLIC_KEY || '' }}
+        run: |
+          DART_DEFINES=()
+          [ -n "$WHISPERWELL_FCM_PROJECT_ID" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_FCM_PROJECT_ID=$WHISPERWELL_FCM_PROJECT_ID")
+          [ -n "$WHISPERWELL_FCM_MESSAGING_SENDER_ID" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_FCM_MESSAGING_SENDER_ID=$WHISPERWELL_FCM_MESSAGING_SENDER_ID")
+          [ -n "$WHISPERWELL_FCM_API_KEY" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_FCM_API_KEY=$WHISPERWELL_FCM_API_KEY")
+          [ -n "$WHISPERWELL_FCM_ANDROID_APP_ID" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_FCM_ANDROID_APP_ID=$WHISPERWELL_FCM_ANDROID_APP_ID")
+          [ -n "$WHISPERWELL_BOUNCER_PUBLIC_KEY" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_BOUNCER_PUBLIC_KEY=$WHISPERWELL_BOUNCER_PUBLIC_KEY")
+
+          GRADLE_ARGS=()
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            GRADLE_ARGS+=(--android-project-arg=signed=true)
+          fi
+
+          flutter build apk --release "${DART_DEFINES[@]}" "${GRADLE_ARGS[@]}"
+          flutter build appbundle --release "${DART_DEFINES[@]}" "${GRADLE_ARGS[@]}"
+
+      - name: Clean up signing material
+        if: always()
+        run: rm -f android/whisperwell-release.keystore android/release-keystore.properties
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisperwell-android-${{ steps.signing.outputs.signed == 'true' && 'signed' || 'unsigned' }}
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
+
+  ios-archive:
+    name: iOS Archive (macOS)
+    needs: analyze-and-test
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Homebrew dependencies
+        run: brew install coreutils bash
+
+      - name: Clone Flutter SDK
+        run: tools/ci/clone-flutter-sdk
+
+      - name: Install Dart/Flutter dependencies
+        run: flutter pub get
+
+      - name: Configure iOS signing (when OccupySaaS Apple secrets are present)
+        id: ios_signing
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_NOTIF_EXT_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_NOTIF_EXT_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          if [ -n "$APPLE_DEVELOPMENT_TEAM" ] && [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_CERTIFICATE_PASSWORD" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ]; then
+            KEYCHAIN_PATH="$RUNNER_TEMP/whisperwell-signing.keychain-db"
+            KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+
+            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+            CERT_PATH="$RUNNER_TEMP/dist.p12"
+            printf '%s' "$IOS_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
+            security import "$CERT_PATH" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security list-keychain -d user -s "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+            PROFILES_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+            mkdir -p "$PROFILES_DIR"
+            printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILES_DIR/whisperwell-app.mobileprovision"
+            if [ -n "$IOS_NOTIF_EXT_PROVISIONING_PROFILE_BASE64" ]; then
+              printf '%s' "$IOS_NOTIF_EXT_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILES_DIR/whisperwell-notif.mobileprovision"
+            fi
+
+            echo "DEVELOPMENT_TEAM=${APPLE_DEVELOPMENT_TEAM}" >> ios/Flutter/Zulip.xcconfig
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "iOS release signing configured for team ${APPLE_DEVELOPMENT_TEAM}."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No iOS signing secrets found; building unsigned .xcarchive for CI verification."
+          fi
+
+      - name: Build iOS archive
+        env:
+          WHISPERWELL_FCM_PROJECT_ID: ${{ vars.WHISPERWELL_FCM_PROJECT_ID || '' }}
+          WHISPERWELL_FCM_MESSAGING_SENDER_ID: ${{ vars.WHISPERWELL_FCM_MESSAGING_SENDER_ID || '' }}
+          WHISPERWELL_FCM_API_KEY: ${{ secrets.WHISPERWELL_FCM_API_KEY || '' }}
+          WHISPERWELL_FCM_IOS_APP_ID: ${{ vars.WHISPERWELL_FCM_IOS_APP_ID || '' }}
+          WHISPERWELL_BOUNCER_PUBLIC_KEY: ${{ vars.WHISPERWELL_BOUNCER_PUBLIC_KEY || '' }}
+        run: |
+          DART_DEFINES=()
+          [ -n "$WHISPERWELL_FCM_PROJECT_ID" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_FCM_PROJECT_ID=$WHISPERWELL_FCM_PROJECT_ID")
+          [ -n "$WHISPERWELL_FCM_MESSAGING_SENDER_ID" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_FCM_MESSAGING_SENDER_ID=$WHISPERWELL_FCM_MESSAGING_SENDER_ID")
+          [ -n "$WHISPERWELL_FCM_API_KEY" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_FCM_API_KEY=$WHISPERWELL_FCM_API_KEY")
+          [ -n "$WHISPERWELL_FCM_IOS_APP_ID" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_FCM_IOS_APP_ID=$WHISPERWELL_FCM_IOS_APP_ID")
+          [ -n "$WHISPERWELL_BOUNCER_PUBLIC_KEY" ] && DART_DEFINES+=(--dart-define="WHISPERWELL_BOUNCER_PUBLIC_KEY=$WHISPERWELL_BOUNCER_PUBLIC_KEY")
+
+          if [ "${{ steps.ios_signing.outputs.signed }}" = "true" ]; then
+            flutter build ipa --release "${DART_DEFINES[@]}"
+          else
+            flutter build ios --release --no-codesign "${DART_DEFINES[@]}"
+            xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+              -archivePath build/ios/archive/Runner.xcarchive \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          fi
+
+      - name: Upload iOS archive / IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisperwell-ios-${{ steps.ios_signing.outputs.signed == 'true' && 'signed-ipa' || 'unsigned-xcarchive' }}
+          path: |
+            build/ios/ipa/*.ipa
+            build/ios/archive/Runner.xcarchive
+
+  desktop-linux:
+    name: Linux Desktop Bundle
+    needs: analyze-and-test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.build_desktop == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux GTK build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - name: Clone Flutter SDK
+        run: tools/ci/clone-flutter-sdk
+
+      - name: Build Linux release bundle
+        run: |
+          flutter pub get
+          flutter build linux --release
+
+      - name: Upload Linux bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisperwell-linux-x64
+          path: build/linux/x64/release/bundle/
+
+  desktop-macos:
+    name: macOS Desktop Bundle
+    needs: analyze-and-test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.build_desktop == 'true'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Homebrew dependencies
+        run: brew install coreutils bash
+
+      - name: Clone Flutter SDK
+        run: tools/ci/clone-flutter-sdk
+
+      - name: Build macOS release app
+        run: |
+          flutter pub get
+          flutter build macos --release
+
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisperwell-macos
+          path: build/macos/Build/Products/Release/Whisperwell.app

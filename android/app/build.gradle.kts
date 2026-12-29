@@ -34,7 +34,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.zulipmobile"
+        // Rebranded for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter.
+        applicationId = "com.occupysaas.whisperwell"
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         // These are synced to local.properties from pubspec.yaml by the flutter tool.

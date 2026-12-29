@@ -1,3 +1,7 @@
+// Modified for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter:
+// added Whisperwell onboarding copy, openaw.org default server hint & quick-fill,
+// and whisperwell:// scheme validation.
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -89,9 +93,9 @@ class ServerUrlTextEditingController extends TextEditingController {
 
     Uri? url = Uri.tryParse(trimmedText);
     if (!RegExp(r'^https?://').hasMatch(trimmedText)) {
-      if (url != null && url.scheme == 'zulip') {
-        // Someone might get the idea to try one of the "zulip://" URLs that
-        // are discussed sometimes.
+      if (url != null && (url.scheme == 'whisperwell' || url.scheme == 'zulip')) {
+        // Someone might get the idea to try one of the "whisperwell://" or
+        // "zulip://" web-auth URLs directly as a server address.
         // TODO(log): Log to Sentry? How much does this happen, if at all? Maybe
         //   log once when the input enters this error state, but don't spam
         //   on every keystroke/render while it's in it.
@@ -119,19 +123,14 @@ class AddAccountPage extends StatefulWidget {
     return _LoginSequenceRoute(page: const AddAccountPage());
   }
 
-  /// The hint text to show in the "Zulip server URL" input.
+  /// Default server URL for OccupySaaS's `openaw.org` Workspaces / `AitherRelayZulip`.
+  static const defaultServerUrl = 'https://www.openaw.org';
+
+  /// The hint text to show in the server URL input.
   ///
-  /// If this contains an example value, it must be one that has been reserved
-  /// so that it cannot point to a real Zulip realm (nor any unknown other site).
-  /// The realm name `your-org` under zulipchat.com is reserved for this reason.
-  /// See discussion:
-  ///   https://chat.zulip.org/#narrow/channel/243-mobile-team/topic/flutter.3A.20login.20URL/near/1570347
-  // TODO(i18n): In principle this should be translated, because it's trying to
-  //   convey to the user the English phrase "your org".  But doing that is
-  //   tricky because of the need to have the example name reserved.
-  //   Realistically that probably means we'll only ever translate this for
-  //   at most a handful of languages, most likely none.
-  static const _serverUrlHint = 'your-org.zulipchat.com';
+  /// Defaults to `https://www.openaw.org` while remaining fully compatible with
+  /// any self-hosted Whisperwell or Zulip `/api/v1/*` server.
+  static const _serverUrlHint = defaultServerUrl;
 
   @override
   State<AddAccountPage> createState() => _AddAccountPageState();
@@ -240,9 +239,28 @@ class _AddAccountPageState extends State<AddAccountPage> {
       body: SafeArea(
         minimum: const EdgeInsets.all(8),
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          child: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(
+                'Whisperwell',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 24,
+                  color: designVariables.title,
+                ).merge(weightVariableTextStyle(context, wght: 600)),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Connect to openaw.org Workspaces or any self-hosted Whisperwell / Zulip server.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: designVariables.textMessage,
+                ),
+              ),
+              const SizedBox(height: 20),
               // TODO(#111) Perhaps give tappable realm URL suggestions based on text typed so far
               TextField(
                 controller: _controller,
@@ -282,7 +300,15 @@ class _AddAccountPageState extends State<AddAccountPage> {
                   ? () => _onSubmitted(context)
                   : null,
                 child: Text(zulipLocalizations.dialogContinue)),
-            ])))));
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _inProgress
+                  ? null
+                  : () {
+                      _controller.text = AddAccountPage.defaultServerUrl;
+                    },
+                child: const Text('Use openaw.org')),
+            ]))))));
   }
 }
 
@@ -296,7 +322,7 @@ class LoginPage extends StatefulWidget {
 
   final GetServerSettingsResult serverSettings;
 
-  /// Log in using the payload of a web-auth URL like zulip://login?…
+  /// Log in using the payload of a web-auth URL like whisperwell://login?… or zulip://login?…
   static Future<void> handleWebAuthUrl(Uri url) async {
     return _lastBuiltKey.currentState?.handleWebAuthUrl(url);
   }

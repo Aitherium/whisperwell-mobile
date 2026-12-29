@@ -1,3 +1,5 @@
+// Modified for Whisperwell (OccupySaaS) from upstream zulip/zulip-flutter.
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +12,7 @@ import 'icons.dart';
 import 'page.dart';
 
 Uri _releaseNotesUrl(String version) =>
-  Uri.parse('https://github.com/zulip/zulip-flutter/releases/tag/v$version');
+  Uri.parse('https://github.com/occupysaas/whisperwell-mobile/releases/tag/v$version');
 
 class AboutZulipPage extends StatelessWidget {
   const AboutZulipPage({super.key});
